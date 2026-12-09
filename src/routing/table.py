@@ -87,6 +87,14 @@ class RoutingTable:
         idx = self._bucket_index(distance)
         self.buckets[idx].promote_contact(node_id)
 
+    def has_contact(self, node_id: bytes) -> bool:
+        """Проверяет, присутствует ли контакт с указанным NodeID в таблице маршрутизации."""
+        if node_id == self.local_node_id:
+            return True
+        distance = xor_distance(self.local_node_id, node_id)
+        idx = self._bucket_index(distance)
+        return any(c.node_id == node_id for c in self.buckets[idx].contacts)
+
     def get_closest_contacts(self, target_node_id: bytes, limit: int) -> List[Contact]:
         """
         Находит до `limit` ближайших известных контактов к `target_node_id`.

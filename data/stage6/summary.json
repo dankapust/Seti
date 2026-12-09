@@ -1,0 +1,200 @@
+{
+  "metadata": {
+    "timestamp_utc": "2026-12-09T15:41:27Z",
+    "seed": 2026,
+    "n_nodes": 14,
+    "k_size": 4,
+    "alpha": 3,
+    "replication_factor": 3,
+    "total_duration_sec": 39.73
+  },
+  "bootstrap_comparison": [
+    {
+      "scheme": "star",
+      "runs": 5,
+      "n_nodes": 14,
+      "k_size": 4,
+      "alpha": 3,
+      "convergence_ms": 206.884,
+      "convergence_stats": {
+        "count": 5,
+        "min": 130.962,
+        "max": 296.039,
+        "median": 205.867,
+        "mean": 206.884,
+        "p95": null
+      },
+      "non_degenerate_ratio": 0.9857,
+      "passes_non_degeneracy": true,
+      "avg_table_size": 7.26,
+      "min_table_size": 4,
+      "max_table_size": 10,
+      "avg_active_buckets": 3.71,
+      "convergence_lookup_rate": 1.0
+    },
+    {
+      "scheme": "ring",
+      "runs": 5,
+      "n_nodes": 14,
+      "k_size": 4,
+      "alpha": 3,
+      "convergence_ms": 134.839,
+      "convergence_stats": {
+        "count": 5,
+        "min": 119.55,
+        "max": 147.43,
+        "median": 133.579,
+        "mean": 134.839,
+        "p95": null
+      },
+      "non_degenerate_ratio": 1.0,
+      "passes_non_degeneracy": true,
+      "avg_table_size": 8.0,
+      "min_table_size": 6,
+      "max_table_size": 11,
+      "avg_active_buckets": 4.07,
+      "convergence_lookup_rate": 1.0
+    },
+    {
+      "scheme": "tree",
+      "runs": 5,
+      "n_nodes": 14,
+      "k_size": 4,
+      "alpha": 3,
+      "convergence_ms": 160.385,
+      "convergence_stats": {
+        "count": 5,
+        "min": 131.471,
+        "max": 183.83,
+        "median": 168.221,
+        "mean": 160.385,
+        "p95": null
+      },
+      "non_degenerate_ratio": 1.0,
+      "passes_non_degeneracy": true,
+      "avg_table_size": 7.71,
+      "min_table_size": 6,
+      "max_table_size": 11,
+      "avg_active_buckets": 4.07,
+      "convergence_lookup_rate": 1.0
+    },
+    {
+      "scheme": "multi-seed",
+      "runs": 5,
+      "n_nodes": 14,
+      "k_size": 4,
+      "alpha": 3,
+      "convergence_ms": 161.96,
+      "convergence_stats": {
+        "count": 5,
+        "min": 147.888,
+        "max": 176.944,
+        "median": 165.806,
+        "mean": 161.96,
+        "p95": null
+      },
+      "non_degenerate_ratio": 1.0,
+      "passes_non_degeneracy": true,
+      "avg_table_size": 7.67,
+      "min_table_size": 5,
+      "max_table_size": 11,
+      "avg_active_buckets": 3.93,
+      "convergence_lookup_rate": 1.0
+    }
+  ],
+  "main_cluster_convergence_ms": 133.285,
+  "dht_non_degeneracy": {
+    "n_nodes": 14,
+    "k_size": 4,
+    "non_full_nodes": 14,
+    "non_degenerate_ratio": 1.0,
+    "passes_80_percent_rule": true,
+    "avg_table_size": 7.29,
+    "min_table_size": 5,
+    "max_table_size": 11,
+    "avg_active_buckets": 3.93,
+    "table_sizes": [
+      11,
+      9,
+      9,
+      11,
+      11,
+      6,
+      7,
+      5,
+      7,
+      5,
+      5,
+      5,
+      5,
+      6
+    ]
+  },
+  "lookup_experiments": {
+    "total_lookups": 30,
+    "success_count": 30,
+    "success_rate": 1.0,
+    "intermediate_used_count": 30,
+    "latency_ms": {
+      "count": 30,
+      "min": 6.57,
+      "max": 32.393,
+      "median": 16.35,
+      "mean": 17.1,
+      "p95": 26.114
+    },
+    "rpc_count": {
+      "count": 30,
+      "min": 6.0,
+      "max": 9.0,
+      "median": 6.0,
+      "mean": 6.3,
+      "p95": 9.0
+    },
+    "iterations": {
+      "count": 30,
+      "min": 3.0,
+      "max": 4.0,
+      "median": 3.0,
+      "mean": 3.1,
+      "p95": 4.0
+    }
+  },
+  "tunnel_experiments": {
+    "initial_tunnel_build_ms": 10.711,
+    "messages_sent": 30,
+    "messages_delivered": 30,
+    "e2e_latency_ms": {
+      "count": 30,
+      "min": 3.381,
+      "max": 11.832,
+      "median": 4.47,
+      "mean": 6.0,
+      "p95": 11.319
+    },
+    "relay_failure_injections": 5,
+    "relay_failover_successes": 5,
+    "relay_failover_ms": {
+      "count": 5,
+      "min": 2060.558,
+      "max": 2079.039,
+      "median": 2066.284,
+      "mean": 2068.067,
+      "p95": null
+    }
+  },
+  "failure_experiments": {
+    "bootstrap_shutdown_lookup_ok": true,
+    "keeper_failure_injections": 5,
+    "keeper_failure_successes": 5,
+    "keeper_recovery_ms": {
+      "count": 5,
+      "min": 5.582,
+      "max": 4102.905,
+      "median": 2023.388,
+      "mean": 2037.273,
+      "p95": null
+    },
+    "lookup_candidate_failure_ok": true
+  }
+}

@@ -111,7 +111,9 @@ class KademliaNode:
             logger.debug(f"[{self.node_id_hex}] Не удалось опросить {contact.host}:{contact.port} - {e}")
             return []
 
-    async def lookup_node(self, target_node_id: bytes) -> List[Contact]:
+    async def lookup_node(
+        self, target_node_id: bytes, metrics_out: Optional[dict] = None
+    ) -> List[Contact]:
         """
         Итеративный поиск узла (Kademlia DHT Lookup, ТЗ Раздел 21).
         Использует ALPHA = 3 параллельных запросов.
@@ -126,6 +128,15 @@ class KademliaNode:
         candidates = self.routing_table.get_closest_contacts(target_node_id, self.k_size * 2)
         if not candidates:
             logger.info(f"[{self.node_id_hex}] [LOOKUP_EMPTY] ID={lookup_id}, локальная таблица пуста")
+            if metrics_out is not None:
+                metrics_out.update({
+                    "rpc_count": 0,
+                    "iterations": 0,
+                    "elapsed_ms": 0.0,
+                    "closest_count": 0,
+                    "target_found": False,
+                    "queried_count": 0,
+                })
             return []
 
         seen_ids = {c.node_id for c in candidates}
@@ -181,33 +192,47 @@ class KademliaNode:
             f"Target={target_node_id.hex()[:8]}, RPC={rpc_count}, "
             f"Iterations={iterations}, Elapsed={elapsed:.3f}s, Closest={len(closest)}"
         )
+        if metrics_out is not None:
+            metrics_out.update({
+                "rpc_count": rpc_count,
+                "iterations": iterations,
+                "elapsed_ms": round(elapsed * 1000.0, 3),
+                "closest_count": len(closest),
+                "target_found": any(c.node_id == target_node_id for c in closest),
+                "queried_count": len(queried),
+            })
         return closest
 
     async def bootstrap(self, bootstrap_host: str, bootstrap_port: int):
         """Присоединение к сети через известный узел (ТЗ Раздел 22.2)."""
-        logger.info(f"[{self.node_id_hex}] Начинаем Bootstrap через {bootstrap_host}:{bootstrap_port}...")
-        try:
-            reader, writer = await asyncio.wait_for(
-                asyncio.open_connection(bootstrap_host, bootstrap_port), timeout=3.0
-            )
-            conn = Connection(reader, writer)
-            
-            # 1. PING bootstrap-узлу
-            success = await self.rpc.send_ping(conn)
-            await conn.close()
-            
-            if success:
-                logger.info(f"[{self.node_id_hex}] Bootstrap PING успешен. Выполняем self-lookup...")
-                # 2. Итеративный поиск собственного NodeID
-                await self.lookup_node(self.identity.node_id)
-                
-                # Печатаем размер таблицы
-                count = sum(len(b.contacts) for b in self.routing_table.buckets)
-                logger.info(f"[{self.node_id_hex}] Bootstrap завершен! Контактов в таблице: {count}")
-            else:
-                logger.error(f"[{self.node_id_hex}] Bootstrap PING не удался.")
-        except Exception as e:
-            logger.error(f"[{self.node_id_hex}] Ошибка подключения к Bootstrap: {e}")
+        await self.bootstrap_multi([(bootstrap_host, bootstrap_port)])
+
+    async def bootstrap_multi(self, peers: List[Tuple[str, int]]):
+        """Присоединение к сети через один или несколько seed-узлов (поддержка схемы multi-seed)."""
+        if not peers:
+            return
+        logger.info(f"[{self.node_id_hex}] Начинаем Bootstrap через {peers}...")
+        any_ok = False
+        for bootstrap_host, bootstrap_port in peers:
+            try:
+                reader, writer = await asyncio.wait_for(
+                    asyncio.open_connection(bootstrap_host, bootstrap_port), timeout=3.0
+                )
+                conn = Connection(reader, writer)
+                success = await self.rpc.send_ping(conn)
+                await conn.close()
+                if success:
+                    any_ok = True
+            except Exception as e:
+                logger.error(f"[{self.node_id_hex}] Ошибка подключения к Bootstrap ({bootstrap_host}:{bootstrap_port}): {e}")
+
+        if any_ok:
+            logger.info(f"[{self.node_id_hex}] Bootstrap PING успешен. Выполняем self-lookup...")
+            await self.lookup_node(self.identity.node_id)
+            count = self.routing_table.total_contacts_count()
+            logger.info(f"[{self.node_id_hex}] Bootstrap завершен! Контактов в таблице: {count}")
+        else:
+            logger.error(f"[{self.node_id_hex}] Bootstrap PING не удался ни к одному из seed-узлов.")
 
     # ==========================================
     # ОПЕРАЦИИ ХРАНЕНИЯ И РЕПЛИКАЦИИ (ЭТАП 3)

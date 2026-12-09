@@ -46,7 +46,59 @@ def format_hex_dump(data: bytes, max_len: int = 48) -> str:
     return spaced
 
 
+def save_raw_pcap(filepath: str, packets: list[bytes]):
+    """Записывает сырые TCP-пакеты в стандартный формат PCAP для Wireshark."""
+    import struct
+    os.makedirs(os.path.dirname(os.path.abspath(filepath)), exist_ok=True)
+    with open(filepath, "wb") as f:
+        # Global Header: magic 0xa1b2c3d4, v2.4, thiszone=0, sigfigs=0, snaplen=65535, network=101 (raw IP)
+        f.write(struct.pack(">IHHIIII", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 101))
+        for pkt_payload in packets:
+            src_ip = bytes([127, 0, 0, 1])
+            dst_ip = bytes([127, 0, 0, 1])
+            src_port = 8001
+            dst_port = 8002
+            ip_len = 20 + 20 + len(pkt_payload)
+            ip_hdr = struct.pack(">BBHHHBBH4s4s", 0x45, 0, ip_len, 1, 0, 64, 6, 0, src_ip, dst_ip)
+            tcp_hdr = struct.pack(">HHIIBBHHH", src_port, dst_port, 1, 0, 0x50, 0x18, 65535, 0, 0)
+            full_raw_pkt = ip_hdr + tcp_hdr + pkt_payload
+            now = time.time()
+            sec = int(now)
+            usec = int((now - sec) * 1_000_000)
+            f.write(struct.pack(">IIII", sec, usec, len(full_raw_pkt), len(full_raw_pkt)))
+            f.write(full_raw_pkt)
+
+
+class TeeOutput:
+    def __init__(self, file_path):
+        os.makedirs(os.path.dirname(os.path.abspath(file_path)), exist_ok=True)
+        self.file = open(file_path, "w", encoding="utf-8")
+        self.stdout = sys.stdout
+
+    def write(self, data):
+        self.stdout.write(data)
+        self.file.write(data)
+
+    def flush(self):
+        self.stdout.flush()
+        self.file.flush()
+
+    def close(self):
+        self.file.close()
+
+
 def run_stage4():
+    tee = TeeOutput("logs/stage4_demo.log")
+    old_stdout = sys.stdout
+    sys.stdout = tee
+    try:
+        _run_stage4_body()
+    finally:
+        sys.stdout = old_stdout
+        tee.close()
+
+
+def _run_stage4_body():
     print("=" * 80)
     print("  STAGE 4 DEMO: SECURE CHANNEL, X25519 ECDH, CHACHA20-POLY1305 & REPLAY SHIELD")
     print("=" * 80)
@@ -120,6 +172,15 @@ def run_stage4():
         print("  ✓ [ПРОВЕРКА КОНФИДЕНЦИАЛЬНОСТИ]: Открытый текст полностью скрыт! Утечек данных нет.")
     else:
         print("  ✗ [ОШИБКА]: Обнаружена утечка открытого текста в сеть!")
+
+    # Экспорт контрольного дампа пакета в формате PCAP (Wireshark) и BIN
+    pcap_path = "logs/traffic_dump.pcap"
+    bin_path = "logs/traffic_frame.bin"
+    save_raw_pcap(pcap_path, [wire_bytes])
+    with open(bin_path, "wb") as bf:
+        bf.write(wire_bytes)
+    print(f"  • Дамп сетевого трафика сохранен: {os.path.abspath(pcap_path)} (совместим с Wireshark)")
+    print(f"  • Бинарный снимок кадра сохранен: {os.path.abspath(bin_path)}")
 
     # Bob принимает и расшифровывает кадр
     decrypted_frame = session_bob.decrypt_frame(encrypted_frame)

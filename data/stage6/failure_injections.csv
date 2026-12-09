@@ -1,0 +1,13 @@
+scenario,injection_id,success,detection_ms,recovery_ms,details
+relay_failure_rebuild,1,True,2070.987,2070.987,"stopped_relay=13502, new_relays=[13501, 13504]"
+relay_failure_rebuild,2,True,2079.039,2079.039,"stopped_relay=13504, new_relays=[13501, 13503]"
+relay_failure_rebuild,3,True,2060.558,2060.558,"stopped_relay=13503, new_relays=[13501, 13504]"
+relay_failure_rebuild,4,True,2066.284,2066.284,"stopped_relay=13504, new_relays=[13501, 13503]"
+relay_failure_rebuild,5,True,2063.468,2063.468,"stopped_relay=13503, new_relays=[13501, 13504]"
+bootstrap_shutdown,1,True,0.0,2033.283,target_port=13513
+keeper_failure,1,True,0.0,2022.132,"owner=13503, victim=13505, quorum=4"
+keeper_failure,2,True,0.0,2023.388,"owner=13505, victim=13507, quorum=4"
+keeper_failure,3,True,0.0,5.582,"owner=13507, victim=13505, quorum=4"
+keeper_failure,4,True,0.0,4102.905,"owner=13509, victim=13505, quorum=4"
+keeper_failure,5,True,0.0,2032.356,"owner=13511, victim=13504, quorum=3"
+lookup_candidate_failure,1,True,0.0,13.154,stopped_candidate=13507
