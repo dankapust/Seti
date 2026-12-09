@@ -142,6 +142,7 @@ class TunnelManager:
         # Локальная история доставленных прикладных сообщений (дедупликация)
         self.delivered_message_ids: Set[bytes] = set()
         self.received_messages: List[Dict[str, Any]] = []
+        self._message_callbacks: List[Any] = []
 
         # Зарегистрированные сквозные криптосессии с пирами: peer_node_id -> SecureSession
         self.e2e_sessions: Dict[bytes, SecureSession] = {}
@@ -151,6 +152,10 @@ class TunnelManager:
     def register_e2e_session(self, peer_node_id: bytes, session: SecureSession):
         """Регистрирует сквозную сессию шифрования между отправителем и получателем."""
         self.e2e_sessions[peer_node_id] = session
+
+    def register_message_callback(self, callback):
+        """Регистрирует обработчик входящих расшифрованных сообщений из туннеля."""
+        self._message_callbacks.append(callback)
 
     def register_handlers(self):
         """Регистрирует обработчики туннельных кадров в сетевом диспетчере."""
@@ -299,7 +304,7 @@ class TunnelManager:
                 logger.warning(f"Ошибка E2E-расшифрования: {e}")
 
         # Сохраняем в истории полученных сообщений
-        self.received_messages.append({
+        record = {
             "tunnel_id": tunnel_id,
             "message_id": message_id,
             "sender_node_id": sender_id,
@@ -307,7 +312,15 @@ class TunnelManager:
             "is_duplicate": is_duplicate,
             "is_decrypted": decrypted,
             "received_at": time.time()
-        })
+        }
+        self.received_messages.append(record)
+
+        if not is_duplicate:
+            for cb in self._message_callbacks:
+                try:
+                    cb(record)
+                except Exception as e:
+                    logger.warning(f"Ошибка в обработчике туннельного сообщения: {e}")
 
         # Отправляем подтверждение сквозной доставки TUNNEL_ACK
         ack_frame = Frame.pack_data(
