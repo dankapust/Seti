@@ -201,7 +201,32 @@
   }
   ```
 
-### 3.5. Системные сообщения
+### 3.5. Прикладной сервис передачи файлов поверх `TUNNEL_DATA` (Этап 7)
+
+Передача файлов инкапсулируется в E2E-шифрованное тело `TUNNEL_DATA` (MessagePack):
+* **`FILE_META`**: Метаданные передаваемого файла.
+  ```json
+  {
+    "ft_type": "FILE_META",
+    "transfer_id": bytes[16],
+    "filename": string,
+    "size_bytes": uint64,
+    "sha256": string,
+    "total_chunks": uint32,
+    "chunk_size": uint32
+  }
+  ```
+* **`FILE_CHUNK`**: Блок файла (по умолчанию до 48 КиБ $\le 60$ КиБ под `MAX_FRAME_PAYLOAD = 64` КиБ).
+  ```json
+  {
+    "ft_type": "FILE_CHUNK",
+    "transfer_id": bytes[16],
+    "chunk_index": uint32,
+    "data": bytes
+  }
+  ```
+
+### 3.6. Системные сообщения
 
 * **`0x7F` / 127 (`ERROR`)**: Сообщение об ошибке протокола.
   ```json

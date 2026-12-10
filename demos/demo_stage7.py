@@ -134,6 +134,51 @@ async def main():
         print(f"  ✓ Переключено из пула: {failover_res['switched_from_pool']} (за {failover_res['switch_ms']} мс)")
         print(f"  ✓ Профиль отказавшего: EMA_success={prof.ema_success:.2f}, consecutive_failures={prof.consecutive_failures}")
 
+        # 5. Продвинутый уровень: 3-хоповый туннель и сравнение стратегий random vs rated
+        print("\n--- ШАГ 5: 3-ХОПОВЫЙ ТУННЕЛЬ И СРАВНЕНИЕ СТРАТЕГИЙ 'random' VS 'rated' ---")
+        await victim_node.start()
+        three_hop_tunnel = await alice.tunnel_manager.build_tunnel(
+            destination=bob_contact,
+            relays=relay_contacts[:3],
+        )
+        res_3h = await alice.tunnel_manager.send_through_tunnel(
+            three_hop_tunnel, b"3-hop advanced level message", secure_session=sess_a
+        )
+        print(f"  ✓ 3-хоповый туннель (R1->R2->R3): {res_3h['status']}, задержка={res_3h['latency_ms']:.2f} мс")
+
+        import csv, statistics
+        os.makedirs("data/stage7", exist_ok=True)
+        strat_rows = []
+        for strat in ("random", "rated"):
+            latencies = []
+            for m_idx in range(1, 21):
+                chosen = pool.select_relays(relay_contacts, count=3, strategy=strat)
+                t_st = await alice.tunnel_manager.build_tunnel(destination=bob_contact, relays=chosen)
+                r_st = await alice.tunnel_manager.send_through_tunnel(
+                    t_st, f"STRAT_{strat}_{m_idx}".encode("utf-8"), secure_session=sess_a
+                )
+                lat = round(r_st["latency_ms"], 3)
+                latencies.append(lat)
+                for c in chosen:
+                    pool.get_or_create_profile(c).record_success(lat)
+                strat_rows.append({
+                    "strategy": strat,
+                    "run_id": m_idx,
+                    "latency_ms": lat,
+                    "relays": "-".join(str(c.port) for c in chosen),
+                })
+            print(
+                f"  • Стратегия '{strat:<6}' (20 доставок, 3 хопа): "
+                f"median={statistics.median(latencies):.2f} мс, mean={statistics.mean(latencies):.2f} мс"
+            )
+
+        csv_path = "data/stage7/strategy_comparison.csv"
+        with open(csv_path, "w", newline="", encoding="utf-8") as cf:
+            writer = csv.DictWriter(cf, fieldnames=["strategy", "run_id", "latency_ms", "relays"])
+            writer.writeheader()
+            writer.writerows(strat_rows)
+        print(f"  • Сравнение стратегий сохранено в: {os.path.abspath(csv_path)}")
+
         print("\n" + "=" * 84)
         print("  [SUCCESS] ЭТАП 7 УСПЕШНО ЗАВЕРШЕН!")
         print("=" * 84)

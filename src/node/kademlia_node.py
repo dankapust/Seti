@@ -4,6 +4,7 @@ import os
 import time
 import uuid
 from typing import List, Tuple, Optional
+from src.config import NodeConfig
 from src.transport.connection import Connection
 from src.transport.dispatcher import Dispatcher
 from src.identity.identity import NodeIdentity
@@ -15,12 +16,22 @@ from src.storage import DHTStorage, NodeRecord
 logger = logging.getLogger(__name__)
 
 class KademliaNode:
-    def __init__(self, state_dir: str, host: str, port: int, k_size: int = 4, alpha: int = 3):
+    def __init__(
+        self,
+        state_dir: str,
+        host: str,
+        port: int,
+        k_size: int = 4,
+        alpha: int = 3,
+        config: Optional[NodeConfig] = None,
+    ):
+        self.config = config or NodeConfig()
         self.state_dir = state_dir
         self.host = host
         self.port = port
-        self.k_size = k_size
-        self.alpha = alpha
+        self.k_size = k_size if config is None else self.config.k_bucket_size
+        self.alpha = alpha if config is None else self.config.alpha
+        self.connect_timeout = self.config.connect_timeout_sec
         
         # 1. Загружаем/создаем ключи (ТЗ: Идентичность)
         self.identity = NodeIdentity.load_or_generate(state_dir)
@@ -100,7 +111,7 @@ class KademliaNode:
         """Устанавливает временное соединение с контактом и отправляет FIND_NODE."""
         try:
             reader, writer = await asyncio.wait_for(
-                asyncio.open_connection(contact.host, contact.port), timeout=3.0
+                asyncio.open_connection(contact.host, contact.port), timeout=self.connect_timeout
             )
             conn = Connection(reader, writer)
             # Отправляем FIND_NODE

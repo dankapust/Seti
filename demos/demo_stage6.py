@@ -3,6 +3,7 @@
 проверка невырожденности DHT, массовые замеры и экспорт сырых метрик в CSV/JSON.
 """
 
+import argparse
 import asyncio
 import logging
 import os
@@ -11,6 +12,7 @@ import sys
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from src.config import load_config
 from src.experiments.runner import Stage6ExperimentRunner
 
 if sys.platform == "win32":
@@ -28,15 +30,20 @@ logging.basicConfig(
 
 
 async def main():
-    print("=" * 84)
-    print("  STAGE 6 DEMO: SCALING (N=14), BOOTSTRAP SCHEMES, FAULT INJECTIONS & METRICS")
-    print("=" * 84)
+    parser = argparse.ArgumentParser(description="Stage 6 Experiment Runner")
+    parser.add_argument("--advanced", action="store_true", help="Продвинутый уровень: N=20 узлов")
+    args, _ = parser.parse_known_args()
 
-    n_nodes = 14
-    k_size = 4
-    alpha = 3
+    cfg = load_config("config/default.json")
+    n_nodes = 20 if args.advanced else cfg.experiment_nodes
+    k_size = cfg.k_bucket_size
+    alpha = cfg.alpha
     runs_per_scheme = 5
     output_dir = "data/stage6"
+
+    print("=" * 84)
+    print(f"  STAGE 6 DEMO: SCALING (N={n_nodes}), BOOTSTRAP SCHEMES, FAULT INJECTIONS & METRICS")
+    print("=" * 84)
 
     print(
         f"\nПараметры эксперимента: N={n_nodes} узлов, k={k_size}, ALPHA={alpha}, R=3, "

@@ -1,4 +1,4 @@
-# Комплексный научно-технический отчёт по реализации оверлейной P2P-сети (Этапы 1, 2, 3, 4 и 5)
+# Комплексный научно-технический отчёт по реализации оверлейной P2P-сети (Этапы 1–8)
 
 Документ содержит детальное техническое описание архитектуры, форматов протокола, алгоритмов маршрутизации и хранения данных, механизмов криптографической защиты каналов и оверлейного многопереходного туннелирования, обоснование выбора ключевых числовых параметров и структур данных, а также сводные результаты экспериментальных испытаний прототипа защищенной оверлейной сети Kademlia.
 
@@ -195,7 +195,7 @@
 
 ### 2.1. Сводные показатели набора автоматизированных тестов
 
-Полный расширенный тестовый набор проекта включает **90 автоматических тестов**, сгруппированных по 6 функциональным модулям:
+Полный расширенный тестовый набор проекта включает **102 автоматических теста**, сгруппированных по 8 функциональным модулям:
 
 | Модуль | Файл тестов | Число тестов | Время выполнения | Результат |
 |---|---|:---:|:---:|:---:|
@@ -205,7 +205,10 @@
 | Хранилище, подписи, TTL и репликация (Этап 3) | `tests/test_storage_and_replication.py` | 15 | 0.78 с | **15 / 15 PASSED (100%)** |
 | Защищенный канал, PFS и ChaCha20-Poly1305 (Этап 4) | `tests/test_secure_channel.py` | 20 | 0.65 с | **20 / 20 PASSED (100%)** |
 | Многопереходные туннели и автоперестроение (Этап 5) | `tests/test_tunnel.py` | 8 | 0.75 с | **8 / 8 PASSED (100%)** |
-| **Итоговый результат** | **Весь тестовый комплекс** | **90** | **4.55 с** | **90 / 90 PASSED (100%)** |
+| Масштабирование, bootstrap и инъекции отказов (Этап 6) | `tests/test_stage6_experiments.py` | 4 | 54.31 с | **4 / 4 PASSED (100%)** |
+| Пул туннелей, профили и передача файлов (Этап 7) | `tests/test_stage7_files_and_pool.py` | 5 | 4.96 с | **5 / 5 PASSED (100%)** |
+| Конфигурация `NodeConfig` и 3-хоповый режим (Этап 8) | `tests/test_config_and_cli.py` | 3 | 0.90 с | **3 / 3 PASSED (100%)** |
+| **Итоговый результат** | **Весь тестовый комплекс** | **102** | **~64 с** | **102 / 102 PASSED (100%)** |
 
 #### Детализация тестов Этапа 3 (`test_storage_and_replication.py`):
 1. `test_record_creation_and_signature_verification`: создание `NodeRecord`, валидация подписи Ed25519, отказ при изменении одного бита подписи или адреса — **PASSED**.
@@ -326,6 +329,40 @@
 
 ---
 
+### 2.7. Результаты экспериментальных испытаний Этапа 6 (`demo_stage6.py`, `N=14`)
+
+* **Конфигурация эксперимента:** кластер из $N = 14$ независимых узлов, $k = 4$, $\alpha = 3$, $R = 3$, детерминированный `seed = 2026`. Сырые данные сохранены в `data/stage6/*.csv` и `summary.json`, графики сгенерированы скриптом `scripts/plot_metrics.py` в `data/stage6/charts/`.
+* **Сравнение 4 схем Bootstrap (по 5 независимых запусков на схему = 20 кластеров):**
+
+| Схема Bootstrap | Среднее сходимости (мс) | Медиана (мс) | Мин–Макс (мс) | Ср. размер таблицы | Доля узлов $< N-1$ | Невырожденность |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `star` | 206.88 | 205.87 | 130.96–296.04 | 7.26 | 98.6% | **OK ($\ge 80\%$)** |
+| `ring` | 134.84 | 133.58 | 119.55–147.43 | 8.00 | 100.0% | **OK ($\ge 80\%$)** |
+| `tree` | 160.38 | 168.22 | 131.47–183.83 | 7.71 | 100.0% | **OK ($\ge 80\%$)** |
+| `multi-seed` | 161.96 | 165.81 | 147.89–176.94 | 7.67 | 100.0% | **OK ($\ge 80\%$)** |
+
+* **Сводные показатели контрольных серий (Этап 6):**
+  * **Невырожденность основного кластера:** 14/14 узлов (100.0%) имеют таблицу меньше $N-1=13$ контактов (`min=5, avg=7.29, max=11`, в среднем 3.93 активных K-Bucket).
+  * **30 контрольных `FIND_NODE` (через промежуточные узлы):** 30/30 (100.0%) успешно, задержка: `min=6.57`, `median=16.35`, `mean=17.10`, `p95=26.11`, `max=32.39 мс`, среднее число RPC = 6.3, итераций = 3.1.
+  * **30 E2E туннельных доставок:** 30/30 (100.0%) успешно, построение 10.71 мс, E2E задержка: `min=3.38`, `median=4.47`, `mean=6.00`, `p95=11.32`, `max=11.83 мс`.
+  * **Инъекции отказов:** отключение bootstrap-узла (lookup OK), отказ кандидата при lookup (OK), 5/5 отказов хранителей (`FIND_VALUE`, медиана 2023.39 мс), 5/5 отказов активного ретранслятора с автоперестроением (медиана 2066.28 мс с учётом сетевого таймаута).
+* **Графики:** `data/stage6/charts/bootstrap_convergence.png`, `dht_lookup_latency.png`, `tunnel_e2e_latency.png`, `failure_recovery.png`.
+
+---
+
+### 2.8. Результаты испытаний Этапа 7 (`demo_stage7.py`: пул туннелей и передача файлов)
+
+* **Конфигурация стенда:** 6 узлов (`Alice`, `R1..R4`, `Bob`), E2E AEAD-сессия ChaCha20-Poly1305, пул из 3 активных 2-хоповых туннелей (`TunnelPool`).
+* **Результаты прогона:**
+  * **Профилирование ретрансляторов (`RelayProfile`):** отслеживание `ema_success`, `ema_latency_ms`, `consecutive_failures`, подсети `/24`; сравнение стратегий выбора `"random"` и `"rated"`.
+  * **Передача файла 200 КиБ (204 800 байт) блоками по 48 КиБ:**
+    * Число блоков: 5; время передачи: **49.83 мс**;
+    * **Goodput:** **4013.48 КиБ/с**; доля служебного трафика: **0.27%**;
+    * Итоговая сверка хэша **SHA-256** на стороне получателя: **100% совпадение**; санитизация имён и тайм-аут очистки неполных файлов проверены тестами.
+  * **Мгновенное переключение на резервный туннель из пула:** при аварийной остановке ретранслятора (`port 15501`) пул переключился на подготовленный резервный маршрут и доставил сообщение за **4.684 мс** (в ~440 раз быстрее полного перестроения с нуля).
+
+---
+
 ## 3. Сводная таблица технических характеристик системы
 
 | Характеристика | Значение в реализации | Обоснование |
@@ -402,4 +439,23 @@
 4. **Автономия запуска демонстрационных сценариев (sys.path):**
    * *Проблема:* При прямом вызове скрипта из консоли `python demos/demo_stage1.py` интерпретатор Python не находил корневой пакет `src`, требуя ручной установки системной переменной `PYTHONPATH=.`.
    * *Решение:* В начало всех скриптов папки `demos/` внедрена директива динамического разрешения корня `sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))`, обеспечивающая чистый запуск скриптов преподавателем в один клик.
+
+---
+
+## 5. Список использованных источников
+
+1. Maymounkov P., Mazières D. *Kademlia: A Peer-to-Peer Information System Based on the XOR Metric* // Peer-to-Peer Systems (IPTPS 2002). Springer LNCS 2429, 2002. P. 53–65.
+2. Stoica I., Morris R., Karger D., Kaashoek M. F., Balakrishnan H. *Chord: A Scalable Peer-to-Peer Lookup Service for Internet Applications* // ACM SIGCOMM, 2001.
+3. Rowstron A., Druschel P. *Pastry: Scalable, Decentralized Object Location, and Routing for Large-Scale Peer-to-Peer Systems* // Middleware 2001. Springer LNCS 2218, 2001.
+4. Dingledine R., Mathewson N., Syverson P. *Tor: The Second-Generation Onion Router* // Proceedings of the 13th USENIX Security Symposium, 2004.
+5. RFC 8032. *Edwards-Curve Digital Signature Algorithm (EdDSA)* / S. Josefsson, I. Liusvaara. IETF, 2017.
+6. RFC 7748. *Elliptic Curves for Security (X25519 / X448)* / A. Langley, M. Hamburg, S. Turner. IETF, 2016.
+7. RFC 8439. *ChaCha20 and Poly1305 for IETF Protocols* / Y. Nir, A. Langley. IETF, 2018.
+8. RFC 5869. *HMAC-based Extract-and-Expand Key Derivation Function (HKDF)* / H. Krawczyk, P. Eronen. IETF, 2010.
+9. RFC 6234. *US Secure Hash Algorithms (SHA and SHA-based HMAC and HKDF)* / D. Eastlake, T. Hansen. IETF, 2011.
+10. RFC 3986. *Uniform Resource Identifier (URI): Generic Syntax* / T. Berners-Lee, R. Fielding, L. Masinter. IETF, 2005.
+11. MessagePack Specification. *Efficient binary serialization format*. URL: https://msgpack.org/
+12. Python Cryptography Authority (`cryptography`). *Hazmat Primitives Documentation (Ed25519, X25519, ChaCha20Poly1305, HKDF)*. URL: https://cryptography.io/
+13. Python Software Foundation. *asyncio — Asynchronous I/O (Streams and Transports)*. Python 3.11 Documentation.
+14. Docker Inc. *Docker Compose Specification & Networking Guide*. URL: https://docs.docker.com/
 

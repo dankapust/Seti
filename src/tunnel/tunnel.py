@@ -518,11 +518,23 @@ class TunnelManager:
             logger.warning(f"Зафиксирован отказ туннеля ({err}). Запуск автоматического перестроения...")
             active_tunnel.state = TunnelState.DEAD
 
-            # 2. Выбираем альтернативных ретрансляторов (исключая упавший узел)
+            # 2. Выбираем альтернативных ретрансляторов (явно исключая узлы упавшего пути, если хватает кандидатов)
             alt_relays = None
-            if available_relays and len(available_relays) >= 3:
-                # Берем запасной ретранслятор, например [R1, R3] вместо [R1, R2]
-                alt_relays = [available_relays[0], available_relays[2]]
+            if available_relays:
+                failed_ids = {r.node_id for r in active_tunnel.relays}
+                fresh_candidates = [c for c in available_relays if c.node_id not in failed_ids]
+                needed = max(2, len(active_tunnel.relays))
+                if len(fresh_candidates) >= needed:
+                    alt_relays = fresh_candidates[:needed]
+                elif len(available_relays) >= 3:
+                    # Сохраняем первый живой ретранслятор и заменяем только упавшие последующие
+                    first_alive = [c for c in available_relays if c.node_id == active_tunnel.relays[0].node_id]
+                    tail = [c for c in available_relays if c.node_id not in failed_ids]
+                    combined = first_alive + tail
+                    if len(combined) >= 2:
+                        alt_relays = combined[:needed]
+                    else:
+                        alt_relays = [available_relays[0], available_relays[2]]
 
             # 3. Автоматически строим новый туннель
             new_tunnel = await self.build_tunnel(destination, relays=alt_relays)

@@ -115,6 +115,24 @@ services:
     environment:
       - PYTHONPATH=/app
 
+  stage7_tests:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: seti_stage7_tests
+    command: ["python", "-m", "pytest", "tests/test_stage7_files_and_pool.py", "-v"]
+    environment:
+      - PYTHONPATH=/app
+
+  stage7_demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: seti_stage7_demo
+    command: ["python", "demos/demo_stage7.py"]
+    environment:
+      - PYTHONPATH=/app
+
   all_demos:
     build:
       context: .
@@ -123,4 +141,45 @@ services:
     command: ["python", "demos/demo_all.py"]
     environment:
       - PYTHONPATH=/app
+
+  # --- Сценарий ограниченного underlay (две изолированные подсети Docker, ТЗ Раздел 14) ---
+  underlay_bob:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["underlay"]
+    container_name: seti_underlay_bob
+    command: ["python", "-c", "import asyncio, os, tempfile; from src.node.kademlia_node import KademliaNode; asyncio.run((lambda: KademliaNode(tempfile.mkdtemp(), '0.0.0.0', 9202).start())())"]
+    networks:
+      - underlay_net_b
+
+  underlay_relay_bridge:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["underlay"]
+    container_name: seti_underlay_relay_bridge
+    command: ["python", "-c", "import asyncio, time; from src.node.kademlia_node import KademliaNode; import tempfile; asyncio.run((lambda: KademliaNode(tempfile.mkdtemp(), '0.0.0.0', 9201).start())())"]
+    networks:
+      - underlay_net_a
+      - underlay_net_b
+
+  underlay_alice:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    profiles: ["underlay"]
+    container_name: seti_underlay_alice
+    depends_on:
+      - underlay_relay_bridge
+      - underlay_bob
+    command: ["python", "demos/demo_stage5.py"]
+    networks:
+      - underlay_net_a
+
+networks:
+  underlay_net_a:
+    driver: bridge
+  underlay_net_b:
+    driver: bridge
 
